@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GDPS Demonlist points race</title>
+<style>
+  :root {
+    --ink: #1d2230; --muted: #7a8194; --line: #e7e9ef; --bg: #f6f7fa; --card: #fff; --gold: #e0a92b;
+    --rowh: 44px; --t: .8s;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  .app { max-width: 1100px; margin: 0 auto; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  h1 { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0; letter-spacing: .02em; }
+  .date { font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .event { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 11px; height: 54px; margin-bottom: 8px; overflow: hidden; transition: border-color .3s, box-shadow .3s; }
+  .event .in { animation: evin .35s cubic-bezier(.2,.8,.2,1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event .in > div { overflow: hidden; text-overflow: ellipsis; }
+  @keyframes evin { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .tag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 99px; margin-right: 6px; vertical-align: 1px; color: #fff; background: #8a93a8; }
+  .tag.v { background: #7b5cd6; } .tag.c { background: #2e9c6a; } .tag.p { background: #c98a2e; }
+  .tag.one, .tag.packs { background: var(--gold); }
+  .event .l2 { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .event .gain { color: #2e9c6a; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .event .pk { color: #b8861a; font-weight: 800; }
+  .event.gold { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(224,169,43,.16); }
+
+  .board { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 0; overflow: hidden; }
+  .rows { position: relative; }
+  .row { position: absolute; left: 0; right: 0; height: var(--rowh); padding: 3px 10px 0;
+    transition: transform var(--t) cubic-bezier(.3,.9,.25,1), opacity .4s; will-change: transform; }
+  .head { display: flex; align-items: baseline; gap: 6px; height: 17px; font-size: 13px; }
+  .rk { width: 26px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .nm { font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nm i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .crown { color: var(--gold); margin-left: 3px; }
+  .tot { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mv { font-size: 11px; font-weight: 800; width: 26px; text-align: right; visibility: hidden; }
+  .mv.up { color: #2e9c6a; visibility: visible; } .mv.down { color: #c4544b; visibility: visible; }
+  .lead .rk { color: var(--gold); }
+  .track { margin: 3px 0 0 32px; height: calc(var(--rowh) - 26px); min-height: 12px; }
+  .bar { display: flex; height: 100%; border-radius: 4px; overflow: hidden; background: var(--pc);
+    transition: width var(--t) cubic-bezier(.3,.9,.25,1); }
+  .seg { height: 100%; flex: none; overflow: hidden; color: rgba(255,255,255,.95); font-size: 10.5px; font-weight: 700;
+    display: flex; align-items: center; padding-left: 4px; white-space: nowrap; cursor: pointer;
+    transition: width var(--t) cubic-bezier(.3,.9,.25,1), background-color .9s; }
+  .track { position: relative; min-width: 0; }
+  .last { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--muted); white-space: nowrap;
+    max-width: 45%; overflow: hidden; text-overflow: ellipsis; transition: left var(--t) cubic-bezier(.3,.9,.25,1); pointer-events: none; }
+  .last.in { transform: translate(-100%, -50%); color: rgba(255,255,255,.95); font-weight: 700; text-shadow: 0 1px 1px rgba(0,0,0,.2); }
+  .seg span { overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+  .seg.pack { color: #fff3d0; }
+  .seg.fresh { background-color: rgba(255,255,255,.55); }
+
+  .row::before { content: ""; position: absolute; inset: 1px 3px; border-radius: 8px; background: var(--pc); opacity: 0; pointer-events: none; }
+  .row.pulse::before { animation: glow 1.4s ease-out; }
+  .row.pulse .head { animation: bump .45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes glow { 15% { opacity: .15; } 100% { opacity: 0; } }
+  @keyframes bump { 40% { transform: scale(1.03); } }
+
+  .chip { position: absolute; z-index: 60; right: 10px; font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 99px;
+    background: #2e9c6a; color: #fff; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    animation: chip 1.4s cubic-bezier(.2,.8,.2,1) forwards; }
+  .chip.pack { background: var(--gold); }
+  .chip.neg { background: #a3a9b6; font-size: 10.5px; padding: 1px 6px; box-shadow: none; }
+  @keyframes chip {
+    0% { transform: translate(-24px, 6px) scale(.6); opacity: 0; }
+    18% { transform: translate(-34px, -4px) scale(1.06); opacity: 1; }
+    62% { transform: translate(-34px, -4px) scale(1); opacity: 1; }
+    100% { transform: translate(0, 4px) scale(.4); opacity: 0; }
+  }
+  .burst { position: absolute; width: 6px; height: 6px; border-radius: 2px; pointer-events: none; z-index: 61; }
+
+  .ctrl { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 9px; height: 38px; min-width: 42px;
+    font-size: 15px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+  .btn.play { background: var(--ink); color: #fff; border-color: var(--ink); min-width: 70px; }
+  .sp { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; font-size: 12px; color: var(--muted); }
+  .sp input { flex: 1; min-width: 0; accent-color: var(--ink); }
+  .sp b { color: var(--ink); width: 30px; flex: none; font-variant-numeric: tabular-nums; }
+  .scrub { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+  .scrub input { flex: 1; accent-color: var(--ink); }
+  .scrub span { font-size: 12px; color: var(--muted); min-width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { height: 28px; touch-action: pan-y; }
+  .note { color: var(--muted); font-size: 11.5px; margin-top: 8px; }
+  .tip { position: fixed; z-index: 99; background: var(--ink); color: #fff; font-size: 12px; padding: 5px 8px; border-radius: 6px;
+    pointer-events: none; opacity: 0; transition: opacity .15s; max-width: 260px; }
+
+  @media (min-width: 820px) {
+    .app { padding: 16px 16px 20px; }
+    h1 { font-size: 14px; }
+    .date { font-size: 32px; }
+    .row { display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+    .head { display: contents; font-size: 14px; }
+    .rk { order: 0; width: 34px; flex: none; }
+    .nm { order: 1; flex: 0 0 150px; }
+    .track { order: 2; flex: 1 1 0; min-width: 0; margin: 0; height: calc(var(--rowh) - 16px); }
+    .seg { font-size: 11px; }
+    .tot { order: 3; width: 92px; flex: none; text-align: right; }
+    .mv { flex: none; }
+    .mv { order: 4; }
+    .chip { right: 48px; }
+    .ctrl { flex-wrap: nowrap; }
+    .scrub { flex: 3; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="hdr">
+    <div class="top">
+      <div><h1>GDPS Demonlist points race</h1><div class="date" id="date">-</div></div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="event" id="event"></div>
+  </div>
+  <div class="board"><div class="rows" id="rows"></div></div>
+  <div class="ctrl" id="ctrl">
+    <button class="btn" id="back" aria-label="Previous event">&#9664;</button>
+    <button class="btn play" id="play">Play</button>
+    <button class="btn" id="next" aria-label="Next event">&#9654;</button>
+    <label class="sp">Speed <input type="range" id="speed" min="0.5" max="5" step="0.1" value="1"><b id="spv">1.0x</b></label>
+    <div class="scrub"><input type="range" id="scrub" min="0" value="0" aria-label="Timeline"><span id="pos"></span></div>
+  </div>
+  <div class="note">Includes pack bonuses from Nov 14, when packs started giving points. Verifications count from the day the level was rated; before it's placed, it uses the spot it was first placed at. Tap a bar for its levels.</div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const { steps, levels, players } = window.PR;
+  const SHOW = 15;
+  const PAL = ['#3f6fd8','#e0574f','#ee962b','#3fa98d','#8e62cf','#6f86a0','#4ba6e0','#cf5f96','#5f9e47','#8a6a55',
+               '#2f3d6e','#169c9c','#a84466','#d1a52e','#b3a832','#c8643a','#5c6170','#b05bb0','#3d8bb5','#7aa63c'];
+  const $ = (id) => document.getElementById(id);
+  const rowsEl = $('rows'), evEl = $('event'), root = document.documentElement;
+  const nameL = (p) => levels[p]?.n || p;
+  const isPack = (p) => p.startsWith('pack:');
+  const fmtD = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const fmtN = (x) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // ---------- data state ----------
+  let st = {}, idx = -1;
+  let lastLv = {};
+  const applyStep = (s, into, track) => {
+    if (track && s.u && s.p) lastLv[s.u] = s.p;
+    for (const u in s.ch) {
+      const m = into[u] || (into[u] = {});
+      for (const p in s.ch[u]) { const v = s.ch[u][p]; if (v === 0) delete m[p]; else m[p] = v; }
+    }
+  };
+  const total = (u) => { let t = 0; const m = st[u]; for (const p in m) t += m[p][0]; return Math.round(t * 100) / 100; };
+  const order = () => Object.keys(st).map((u) => [u, total(u)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+
+  // colors by how high each player ever got, so close rivals never share
+  const color = {};
+  (() => {
+    const tmp = {}, best = {};
+    for (const s of steps) {
+      applyStep(s, tmp);
+      Object.keys(tmp).map((u) => [u, Object.values(tmp[u]).reduce((a, v) => a + v[0], 0)])
+        .sort((a, b) => b[1] - a[1]).forEach(([u], i) => (best[u] = Math.min(best[u] ?? 99, i)));
+    }
+    Object.keys(best).sort((a, b) => best[a] - best[b]).forEach((u, i) => (color[u] = PAL[i] || '#9aa1b0'));
+  })();
+  const colorOf = (u) => color[u] || '#9aa1b0';
+
+  // ---------- layout: fit 15 rows on screen ----------
+  let rowH = 44;
+  function fit() {
+    const desk = innerWidth >= 820;
+    const used = $('hdr').offsetHeight + $('ctrl').offsetHeight + (desk ? 70 : 44);
+    rowH = Math.max(desk ? 34 : 36, Math.min(desk ? 48 : 52, Math.floor((innerHeight - used) / SHOW)));
+    root.style.setProperty('--rowh', rowH + 'px');
+    rowsEl.style.height = SHOW * rowH + 'px';
+  }
+
+  // ---------- rows ----------
+  const rowEls = {}, shown = {};
+  function makeRow(u) {
+    const el = document.createElement('div');
+    el.className = 'row';
+    el.innerHTML = '<div class="head"><span class="rk"></span><span class="nm"><i></i><span></span></span><span class="tot"></span><span class="mv"></span></div><div class="track"><div class="bar"></div><span class="last"></span></div>';
+    el.style.setProperty('--pc', colorOf(u));
+    el.querySelector('.nm i').style.background = colorOf(u);
+    el.querySelector('.nm span').textContent = players[u] || u;
+    el.style.transform = `translateY(${SHOW * rowH}px)`; el.style.opacity = 0;
+    rowsEl.appendChild(el);
+    return (rowEls[u] = { el, bar: el.querySelector('.bar'), last: el.querySelector('.last'), tot: el.querySelector('.tot'), mv: el.querySelector('.mv'), rk: el.querySelector('.rk'), nm: el.querySelector('.nm'), segs: {}, rank: 99 });
+  }
+
+  function render(o = {}) {
+    const ord = order();
+    const lead = ord.length ? ord[0][1] : 1;
+    const inOrd = new Set(ord.map((x) => x[0]));
+    for (const u in rowEls) if (!inOrd.has(u)) { rowEls[u].el.style.opacity = 0; rowEls[u].rank = 99; }
+    const trackW = (rowsEl.querySelector('.track')?.clientWidth) || rowsEl.clientWidth - 60;
+    ord.forEach(([u, t], i) => {
+      const R = rowEls[u] || makeRow(u);
+      const vis = i < SHOW;
+      R.el.style.transform = `translateY(${Math.min(i, SHOW) * rowH}px)`;
+      R.el.style.opacity = vis ? 1 : 0;
+      R.el.style.zIndex = vis ? 50 - i : 0;
+      R.el.style.pointerEvents = vis ? '' : 'none';
+      R.el.classList.toggle('lead', i === 0);
+      R.rk.textContent = `#${i + 1}`;
+      if (o.animate && R.rank !== 99 && R.rank !== i && vis) {
+        const d = R.rank - i;
+        R.mv.textContent = d > 0 ? `▲${d}` : `▼${-d}`;
+        R.mv.className = 'mv ' + (d > 0 ? 'up' : 'down');
+        clearTimeout(R.mvT); R.mvT = setTimeout(() => (R.mv.className = 'mv'), 2000 / speedK());
+        if (d > 0 && o.focus !== u) pulse(R.el);
+      } else if (!o.animate) R.mv.className = 'mv';
+      R.rank = i;
+
+      // one solid bar; level blocks only carry their names
+      R.bar.style.width = (t / lead * 100) + '%';
+      const lv = st[u] || {};
+      const keys = Object.keys(lv).sort((a, b) => (isPack(a) - isPack(b)) || lv[b][0] - lv[a][0]);
+      for (const p in R.segs) if (!lv[p]) { R.segs[p].remove(); delete R.segs[p]; }
+      keys.forEach((p, k) => {
+        let s = R.segs[p];
+        if (!s) {
+          s = document.createElement('div'); s.className = 'seg' + (isPack(p) ? ' pack' : ''); s.dataset.u = u;
+          s.appendChild(document.createElement('span')); s.style.width = '0%';
+          R.bar.appendChild(s); R.segs[p] = s;
+          if (o.animate) { s.classList.add('fresh'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('fresh'))); }
+        }
+        const pts = lv[p][0];
+        s.style.order = k;
+        const w = pts / t * 100;
+        if (o.animate) requestAnimationFrame(() => (s.style.width = w + '%')); else s.style.width = w + '%';
+        const px = (pts / lead) * trackW;
+        s.firstChild.textContent = px > nameL(p).length * 6.4 + 14 ? nameL(p) : '';
+      });
+      // newest level they beat, written next to the bar
+      const lp = lastLv[u];
+      if (lp && lv[lp]) {
+        const frac = t / lead, inside = frac > 0.72;
+        R.last.textContent = nameL(lp);
+        R.last.classList.toggle('in', inside);
+        R.last.style.left = inside ? `calc(${frac * 100}% - 6px)` : `calc(${frac * 100}% + 6px)`;
+      } else R.last.textContent = '';
+      const cr = R.nm.querySelector('.crown');
+      if (i === 0 && !cr) R.nm.insertAdjacentHTML('beforeend', '<span class="crown">★</span>');
+      if (i !== 0 && cr) cr.remove();
+      countTo(R, u, t, o.animate ? 800 / speedK() : 0, o.delayFor === u ? 700 / speedK() : 0);
+    });
+  }
+
+  function countTo(R, u, to, ms, delay) {
+    const from = shown[u] ?? to;
+    cancelAnimationFrame(R.raf); clearTimeout(R.cT);
+    if (!ms || Math.abs(from - to) < 0.005) { shown[u] = to; R.tot.textContent = fmtN(to); return; }
+    R.cT = setTimeout(() => {
+      const t0 = performance.now();
+      const tick = (now) => {
+        const f = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - f, 3);
+        shown[u] = from + (to - from) * e; R.tot.textContent = fmtN(f < 1 ? shown[u] : to);
+        if (f < 1) R.raf = requestAnimationFrame(tick); else shown[u] = to;
+      };
+      R.raf = requestAnimationFrame(tick);
+    }, delay);
+  }
+
+  function pulse(el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+  function chip(u, txt, cls, lag = 0) {
+    const R = rowEls[u]; if (!R || R.rank >= SHOW) return;
+    const c = document.createElement('div');
+    c.className = 'chip ' + (cls || '');
+    c.textContent = txt;
+    const dur = 1.4 / speedK();
+    c.style.animationDuration = dur + 's'; c.style.animationDelay = lag + 's'; c.style.opacity = 0;
+    c.style.top = (R.rank * rowH + 2) + 'px';
+    rowsEl.appendChild(c);
+    setTimeout(() => c.remove(), (dur + lag) * 1000 + 100);
+  }
+  function burst(u) {
+    const R = rowEls[u]; if (!R || R.rank >= SHOW) return;
+    const y = R.rank * rowH + 12, x = rowsEl.clientWidth - 80;
+    for (let k = 0; k < 16; k++) {
+      const b = document.createElement('div'); b.className = 'burst';
+      b.style.background = k % 2 ? 'var(--gold)' : colorOf(u); b.style.left = x + 'px'; b.style.top = y + 'px';
+      rowsEl.appendChild(b);
+      const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 60;
+      b.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 16}px) rotate(${Math.random() * 300}deg)`, opacity: 0 }],
+        { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => b.remove();
+    }
+  }
+
+  // ---------- event card ----------
+  function card(s, info) {
+    let h, gold = false;
+    if (s.t === 'packs') {
+      gold = true;
+      const n = Object.keys(s.ch).length;
+      h = `<span class="tag packs">Packs</span>Pack bonuses are now added to points<div class="l2">${n} player${n === 1 ? '' : 's'} already completed at least one pack</div>`;
+    } else if (s.t === 'list') {
+      h = `<span class="tag">List update</span>${s.txt.slice(0, 2).join(' · ')}<div class="l2">${s.txt.length > 2 ? s.txt.slice(2).join(' · ') + ' · ' : ''}points shift for levels below</div>`;
+    } else {
+      const who = `<b>${players[s.u] || s.u}</b>`, lv = `<b>${nameL(s.p)}</b>${s.r ? ` (#${s.r})` : ''}`;
+      const verb = s.t === 'v' ? 'verified' : s.t === 'c' ? 'beat' : `got ${s.pc}% on`;
+      gold = info.newOne;
+      const tag = info.newOne ? '<span class="tag one">New #1</span>' :
+        `<span class="tag ${s.t}">${s.t === 'v' ? 'Verify' : s.t === 'c' ? 'Beat' : 'Progress'}</span>`;
+      const l2 = [];
+      if (info.from !== info.to) l2.push(info.from < 0 ? `enters at #${info.to + 1}` : `#${info.from + 1} → #${info.to + 1}`);
+      if (info.passed.length) l2.push('passes ' + info.passed.slice(0, 2).map((u) => players[u] || u).join(', ') + (info.passed.length > 2 ? ` +${info.passed.length - 2}` : ''));
+      if (s.pre) l2.push('rated before it was placed');
+      const pk = info.packs.map((p) => `<span class="pk">+${p[1]} ${nameL(p[0])}</span>`).join(' ');
+      h = `${tag}${who} ${verb} ${lv} <span class="gain">+${info.lvGain.toFixed(2)}</span> ${pk}` + `<div class="l2">${l2.join(' · ') || '&nbsp;'}</div>`;
+    }
+    evEl.innerHTML = `<div class="in">${h}</div>`;
+    evEl.classList.toggle('gold', gold);
+  }
+
+  // ---------- stepping ----------
+  function step(animate) {
+    if (idx >= steps.length - 1) return false;
+    const s = steps[idx + 1];
+    const before = order(), rb = {}; before.forEach(([u], i) => (rb[u] = i));
+    const oldT = {}, oldL = {};
+    for (const u in s.ch) { oldT[u] = total(u); oldL[u] = { ...(st[u] || {}) }; }
+    applyStep(s, st, true); idx++;
+    const after = order(), ra = {}; after.forEach(([u], i) => (ra[u] = i));
+    const info = { lvGain: 0, packs: [], from: -1, to: -1, passed: [], newOne: false };
+    if (s.u) {
+      const ch = s.ch[s.u] || {};
+      for (const p in ch) {
+        const was = oldL[s.u][p]?.[0] || 0, now = ch[p] === 0 ? 0 : ch[p][0];
+        if (isPack(p)) { if (now > was) info.packs.push([p, now - was]); } else info.lvGain += now - was;
+      }
+      info.from = rb[s.u] ?? -1; info.to = ra[s.u] ?? -1;
+      info.passed = before.filter(([u]) => u !== s.u && rb[u] < (info.from < 0 ? 1e9 : info.from) && ra[u] > info.to).map(([u]) => u);
+      info.newOne = info.to === 0 && info.from !== 0;
+    }
+    render({ animate, focus: s.u, delayFor: s.u });
+    if (animate) {
+      if (s.u && rowEls[s.u]) {
+        pulse(rowEls[s.u].el);
+        chip(s.u, `+${info.lvGain.toFixed(2)} ${nameL(s.p)}`);
+        info.packs.forEach((p, k) => chip(s.u, `+${p[1]} ${nameL(p[0])}`, 'pack', (0.5 + k * 0.4) / speedK()));
+        if (info.newOne) setTimeout(() => burst(s.u), 600 / speedK());
+      }
+      for (const u in s.ch) if (u !== s.u) {
+        const d = total(u) - (oldT[u] || 0);
+        if (s.t === 'packs' && d > 0) { if (rowEls[u]) pulse(rowEls[u].el); chip(u, `+${Math.round(d)} packs`, 'pack'); }
+        else if (Math.abs(d) >= 0.01) chip(u, (d > 0 ? '+' : '') + d.toFixed(2), 'neg');
+      }
+    }
+    card(s, info); hud(); return true;
+  }
+
+  function hud() {
+    const s = steps[Math.max(0, idx)];
+    $('date').textContent = idx < 0 ? fmtD(steps[0].d) : fmtD(s.d);
+    $('count').textContent = `${Math.max(0, idx + 1)} / ${steps.length}`;
+    $('scrub').value = Math.max(0, idx);
+    $('pos').textContent = idx < 0 ? 'Start' : fmtD(s.d);
+  }
+
+  // ---------- timing ----------
+  let speed = 1, playing = false, timer = null, rollId = 0;
+  const speedK = () => Math.max(1, speed * 0.8);
+  const dayGap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  function delayAfter(i) {
+    const s = steps[i], n = steps[i + 1]; if (!s || !n) return 0;
+    const base = s.t === 'packs' ? 2600 : s.t === 'list' ? 700 : 900;
+    return (base + Math.min(1400, dayGap(s.d, n.d) * 200)) / speed;
+  }
+  function rollDates(i, ms) {   // date counts forward through empty days
+    const s = steps[i], n = steps[i + 1]; if (!n) return;
+    const g = dayGap(s.d, n.d); if (g < 2) return;
+    const id = ++rollId, t0 = Date.parse(s.d + 'T12:00:00'), start = performance.now(), wait = Math.min(ms * 0.4, 500);
+    const roll = (now) => {
+      if (id !== rollId || !playing) return;
+      const f = Math.max(0, Math.min(1, (now - start - wait) / Math.max(1, ms - wait)));
+      $('date').textContent = fmtD(new Date(t0 + Math.min(g - 1, Math.floor(f * g)) * 864e5).toISOString().slice(0, 10));
+      if (f < 1) requestAnimationFrame(roll);
+    };
+    requestAnimationFrame(roll);
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (!playing) return;
+    const ms = delayAfter(idx);
+    rollDates(idx, ms);
+    timer = setTimeout(() => {
+      if (!playing) return;
+      if (!step(true)) return setPlaying(false);
+      schedule();
+    }, ms);
+  }
+  function setPlaying(p) {
+    playing = p; rollId++;
+    clearTimeout(timer);
+    if (p) {
+      if (idx >= steps.length - 1) jump(-1);
+      if (idx < 0) step(true);
+      schedule();
+    }
+    $('play').textContent = playing ? 'Pause' : (idx >= steps.length - 1 ? 'Replay' : 'Play');
+  }
+  function jump(i) {
+    clearTimeout(timer); rollId++;
+    for (const u in rowEls) { rowEls[u].el.remove(); delete rowEls[u]; }
+    for (const k in shown) delete shown[k];
+    rowsEl.querySelectorAll('.chip,.burst').forEach((e) => e.remove());
+    st = {}; idx = -1; lastLv = {};
+    for (let k = 0; k < i; k++) applyStep(steps[k], st, true);
+    idx = i - 1;
+    if (i < 0) { idx = -1; evEl.innerHTML = '<div class="in" style="color:var(--muted);white-space:normal">Press Play to watch every beat from the first day. Drag Speed to go faster.</div>'; evEl.classList.remove('gold'); render(); hud(); return; }
+    render();
+    step(false);
+  }
+
+  // ---------- controls ----------
+  $('play').onclick = () => setPlaying(!playing);
+  $('next').onclick = () => { setPlaying(false); step(true); $('play').textContent = idx >= steps.length - 1 ? 'Replay' : 'Play'; };
+  $('back').onclick = () => { setPlaying(false); jump(Math.max(-1, idx - 1)); };
+  const sc = $('scrub'); sc.max = steps.length - 1;
+  sc.addEventListener('input', () => { const was = playing; playing = false; jump(+sc.value); playing = was; if (was) schedule(); });
+  const sp = $('speed');
+  sp.addEventListener('input', () => {
+    speed = +sp.value; $('spv').textContent = speed.toFixed(1) + 'x';
+    root.style.setProperty('--t', (0.8 / Math.sqrt(speedK())).toFixed(2) + 's');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+    else if (e.code === 'ArrowRight') $('next').click();
+    else if (e.code === 'ArrowLeft') $('back').click();
+  });
+  const tip = $('tip');
+  rowsEl.addEventListener('click', (e) => {
+    const row = e.target.closest('.row'); if (!row) return;
+    const u = Object.keys(rowEls).find((k) => rowEls[k].el === row); if (!u) return;
+    const lv = st[u] || {};
+    const keys = Object.keys(lv).sort((a, b) => lv[b][0] - lv[a][0]);
+    const seg = e.target.closest('.seg');
+    const p = seg && Object.keys(rowEls[u].segs).find((k) => rowEls[u].segs[k] === seg);
+    tip.innerHTML = p
+      ? `<b>${nameL(p)}</b> ${lv[p][0].toFixed(2)}${lv[p][1] === 1 ? ' · verified' : ''}${lv[p][2] < 100 ? ` · ${lv[p][2]}%` : ''}`
+      : `<b>${players[u] || u}</b> · ${keys.length} entries<br>` + keys.slice(0, 5).map((k) => `${nameL(k)} ${Math.round(lv[k][0])}`).join(', ');
+    const r = (seg || row).getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - 268, r.left)) + 'px';
+    tip.style.top = Math.max(8, r.top - 44) + 'px'; tip.style.opacity = 1;
+    clearTimeout(tip.t); tip.t = setTimeout(() => (tip.style.opacity = 0), 2600);
+  });
+  let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { fit(); render(); }, 120); });
+
+  fit(); jump(-1);
+})();
+</script>
+</body>
+</html>
